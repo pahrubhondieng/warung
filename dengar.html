@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dengar</title>
+  <style>
+    body{margin:0; height:100vh; display:flex; flex-direction:column;
+      align-items:center; justify-content:center; gap:18px;
+      font-family:system-ui,'Segoe UI',Arial,sans-serif; background:#EEF3EE; color:#16261C;}
+    .bulat{width:120px; height:120px; border-radius:50%; background:#D64545; color:#fff;
+      display:flex; align-items:center; justify-content:center; font-size:56px;
+      animation:denyut 1s infinite;}
+    @keyframes denyut{0%,100%{transform:scale(1);}50%{transform:scale(1.08);}}
+    #status{font-size:22px; font-weight:800;}
+    #teks{font-size:26px; font-weight:800; text-align:center; padding:0 16px; min-height:32px;}
+  </style>
+</head>
+<body>
+  <div class="bulat">🎤</div>
+  <div id="status">Menyiapkan mikrofon...</div>
+  <div id="teks"></div>
+
+  <script>
+    function kirim(obj){ if (window.opener) window.opener.postMessage(obj, '*'); }
+    var elStatus = document.getElementById('status');
+    var elTeks = document.getElementById('teks');
+
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR){
+      elStatus.textContent = 'Browser tidak mendukung suara.';
+      kirim({ type:'SUARA_ERROR', pesan:'Browser tidak mendukung suara. Gunakan Chrome.' });
+      setTimeout(function(){ window.close(); }, 1500);
+    } else {
+      var r = new SR();
+      r.lang = 'id-ID';
+      r.interimResults = true;
+      r.continuous = false;
+      var dapat = false;
+
+      elStatus.textContent = 'Silakan bicara...';
+      r.onresult = function(e){
+        var t = '';
+        for (var i = 0; i < e.results.length; i++) t += e.results[i][0].transcript;
+        elTeks.textContent = t;
+        kirim({ type:'SUARA_LIVE', teks:t });
+        if (e.results[e.results.length - 1].isFinal){
+          dapat = true;
+          kirim({ type:'SUARA_HASIL', teks:t });
+          setTimeout(function(){ window.close(); }, 400);
+        }
+      };
+      r.onerror = function(e){
+        var pesan = (e.error === 'not-allowed' || e.error === 'service-not-allowed')
+          ? 'Mikrofon belum diizinkan. Klik izinkan lalu coba lagi.'
+          : 'Suara gagal: ' + e.error;
+        kirim({ type:'SUARA_ERROR', pesan:pesan });
+        setTimeout(function(){ window.close(); }, 1200);
+      };
+      r.onend = function(){
+        if (!dapat) setTimeout(function(){ try{ window.close(); }catch(_){} }, 800);
+      };
+      try{ r.start(); }
+      catch(err){ kirim({ type:'SUARA_ERROR', pesan:'Tidak bisa memulai mikrofon.' }); }
+    }
+  </script>
+</body>
+</html>
